@@ -130,6 +130,32 @@
       .btn-preorder { font-size: 11px; padding: 6px 12px; }
     }
 
+    /* ネット注文できるかの印 */
+    .ord { display:inline-block; font-size:11px; font-weight:500; padding:1px 8px; border-radius:4px; margin-bottom:5px; white-space:nowrap; letter-spacing:.02em; }
+    .ord.net { background: var(--gold); color:#000; }
+    .ord.store { border:1px solid rgba(255,255,255,.3); color: rgba(255,255,255,.7); }
+    .ord.reserve { background:#b3261e; color:#fff; }
+    .event-row.store-only .ev-name, .event-row.store-only .ev-loc { opacity:.75; }
+    .btn-preorder.reserve { background:#b3261e; color:#fff; }
+    .legend { border:1px solid rgba(201,168,76,.4); border-radius:10px; padding:14px 16px; margin: 24px 0 20px; font-size:13px; line-height:1.7; color: var(--cream); }
+    .legend p { margin: 0 0 4px; } .legend p:last-child { margin:0; }
+    .legend .ord { margin: 0 8px 0 0; }
+    .chips { display:flex; gap:8px; justify-content:center; margin-bottom: 24px; flex-wrap:wrap; }
+    .chips button { font-family:inherit; font-size:13px; padding:7px 16px; border-radius:20px; border:1px solid rgba(255,255,255,.25); background:transparent; color: rgba(255,255,255,.75); cursor:pointer; min-height:36px; }
+    .chips button.on { background: var(--white); color:#000; border-color: var(--white); }
+    /* ネット注文できる現場 */
+    .spots { margin-top: 56px; }
+    .spots h2 { font-family:'Cormorant Garamond', serif; font-weight:400; font-size:26px; letter-spacing:.08em; color:var(--white); margin:0 0 4px; }
+    .spots .sub { font-size:12px; color: var(--muted); margin: 0 0 18px; }
+    .spot { border:1px solid rgba(201,168,76,.35); border-radius:12px; padding:16px; margin-bottom:10px; background: rgba(255,255,255,.02); }
+    .spot .nm { font-size:16px; color: var(--white); margin:0 0 2px; }
+    .spot .ad { font-size:12px; color: var(--cream); margin:0 0 8px; }
+    .spot .ad a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+    .spot .lb { font-size:11px; color: var(--muted); margin:0 0 4px; }
+    .spot .ds { display:flex; flex-wrap:wrap; gap:6px; }
+    .spot .ds span { font-size:12px; background: var(--bg3); border-radius:6px; padding:3px 9px; color: var(--white); white-space:nowrap; }
+    .spots .note { font-size:12px; color: var(--muted); margin-top: 12px; line-height:1.7; }
+
     /* ローディング・空 */
     .loading { text-align:center; color:var(--muted); padding: 60px 0; font-size:14px; }
 
@@ -162,6 +188,16 @@
   <p class="page-sub">Schedule</p>
   <h1 class="page-title">出店スケジュール</h1>
 
+  <div class="legend">
+    <p><span class="ord net">ネット注文OK</span>事前にネットで注文して、待たずに受け取れます</p>
+    <p><span class="ord store">店頭販売のみ</span>当日、キッチンカーで直接ご注文ください</p>
+    <p><span class="ord reserve">予約のみ</span>事前のご予約分だけの販売です</p>
+  </div>
+  <div class="chips" role="group" aria-label="表示する日">
+    <button type="button" id="chipAll" class="on">すべて</button>
+    <button type="button" id="chipNet">ネット注文OKの日だけ</button>
+  </div>
+
   <div class="month-nav">
     <button id="prevMonthBtn" aria-label="前の月">&#8249;</button>
     <p class="month-label" id="monthLabel">&nbsp;</p>
@@ -169,6 +205,8 @@
   </div>
 
   <div id="scheduleRoot"><p class="loading">読み込み中...</p></div>
+
+  <section class="spots" id="spotsRoot" hidden></section>
 </div>
 
 <footer>
@@ -180,7 +218,10 @@
 (function(){
   var DATA_URL = 'https://pizza-order-bx2.pages.dev/api/calendar';
   var ORDER_SITE = 'https://pizza-order-bx2.pages.dev';
-  var PREORDER_LOC = 'FELICE BASE'; // 事前注文（テイクアウト）ができるのはこの場所の日だけ
+  var XMAS_PAGE = ORDER_SITE + '/christmas';
+  // ネット注文できるかどうかは、注文サイトの管理画面「出店先とネット注文」の設定で決まる（データの order 欄）
+  //   net=ネット注文OK / reserve=予約のみ / 空=店頭販売のみ
+  var netOnly = false;
   var WD  = ['日','月','火','水','木','金','土'];
   var MON_JA = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
@@ -212,10 +253,11 @@
     var prefix = cy + '-' + pad(cm + 1);
     var monthEvents = allEvents
       .filter(function(ev){ return ev.date.indexOf(prefix) === 0; })
+      .filter(function(ev){ return !netOnly || (ev.order === 'net' && ev.date >= todayStr); })
       .sort(function(a,b){ return a.date < b.date ? -1 : 1; });
 
     if (monthEvents.length === 0) {
-      rootEl.innerHTML = '<p class="empty-month">この月の出店予定はありません</p>';
+      rootEl.innerHTML = '<p class="empty-month">' + (netOnly ? 'この月のネット注文OKの日はありません' : 'この月の出店予定はありません') + '</p>';
       return;
     }
 
@@ -227,16 +269,30 @@
       var wdLabel = WD[wd];
       var wdClass = wd === 0 ? 'sun' : wd === 6 ? 'sat' : 'wkd';
       var isToday = ev.date === todayStr;
-      html += '<div class="event-row' + (isToday ? ' today' : '') + '">';
+      var upcoming = ev.date >= todayStr; // 印とボタンは今日以降の予定にだけ付ける
+      var badge = '', btn = '';
+      if (upcoming) {
+        if (ev.order === 'net') {
+          badge = '<span class="ord net">ネット注文OK</span>';
+          btn = '<a href="' + ORDER_SITE + '" target="_blank" class="btn-preorder">&#128722; 事前注文する</a>';
+        } else if (ev.order === 'reserve') {
+          badge = '<span class="ord reserve">予約のみ</span>';
+          btn = '<a href="' + XMAS_PAGE + '" target="_blank" class="btn-preorder reserve">クリスマス予約はこちら</a>';
+        } else {
+          badge = '<span class="ord store">店頭販売のみ</span>';
+        }
+      }
+      html += '<div class="event-row' + (isToday ? ' today' : '') + (upcoming && !ev.order ? ' store-only' : '') + '">';
       html += '<div class="ev-date">'
             + '<span class="day">' + pad(day) + '</span>'
             + '<span class="wd ' + wdClass + '">(' + wdLabel + ')</span>'
             + '</div>';
       html += '<div class="ev-info">'
+            + badge
             + '<p class="ev-name">' + escHtml(ev.name) + (isToday ? '<span class="today-badge">TODAY</span>' : '') + '</p>'
             + (ev.location ? '<p class="ev-loc">&#128205; <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ev.location) + '" target="_blank" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">' + escHtml(ev.location) + '</a></p>' : '')
             + (ev.note ? '<p class="ev-note">&#x26a0;&#xfe0f; ' + escHtml(ev.note) + '</p>' : '')
-            + (ev.name === PREORDER_LOC ? '<a href="' + ORDER_SITE + '" target="_blank" class="btn-preorder">&#128722; 事前注文する</a>' : '')
+            + btn
             + '</div>';
       html += '<div class="ev-time">' + escHtml(ev.time) + '</div>';
       html += '</div>';
@@ -244,6 +300,46 @@
     html += '</div>';
     rootEl.innerHTML = html;
   }
+
+  // ネット注文できる現場の一覧（今日以降のネット注文OKの日から作る）
+  function renderSpots(){
+    var spotsEl = document.getElementById('spotsRoot');
+    var map = {}, order = [];
+    allEvents
+      .filter(function(ev){ return ev.order === 'net' && ev.date >= todayStr; })
+      .sort(function(a,b){ return a.date < b.date ? -1 : 1; })
+      .forEach(function(ev){
+        if (!map[ev.name]) { map[ev.name] = { name: ev.name, location: ev.location, dates: [] }; order.push(ev.name); }
+        if (!map[ev.name].location && ev.location) map[ev.name].location = ev.location;
+        if (map[ev.name].dates.length < 4) map[ev.name].dates.push(ev);
+      });
+    if (order.length === 0) { spotsEl.hidden = true; return; }
+    var h = '<h2>ネット注文できる現場</h2><p class="sub">下の場所だけ、ネットで事前注文できます</p>';
+    order.forEach(function(n){
+      var sp = map[n];
+      h += '<div class="spot"><p class="nm">' + escHtml(sp.name) + '</p>'
+         + (sp.location ? '<p class="ad">&#128205; <a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(sp.location) + '" target="_blank">' + escHtml(sp.location) + '</a></p>' : '')
+         + '<p class="lb">次のネット注文の受付日</p><div class="ds">'
+         + sp.dates.map(function(ev){
+             var d = new Date(ev.date + 'T00:00:00');
+             var t = ev.time ? ev.time.split('〜')[0] + '〜' : '';
+             return '<span>' + (d.getMonth()+1) + '/' + d.getDate() + '（' + WD[d.getDay()] + '）' + escHtml(t) + '</span>';
+           }).join('')
+         + '</div></div>';
+    });
+    h += '<p class="note">マンション・マルシェ・イベントなどへの出店は、店頭販売のみです。会場のキッチンカーで直接ご注文ください。</p>';
+    spotsEl.innerHTML = h;
+    spotsEl.hidden = false;
+  }
+
+  function setNetOnly(v){
+    netOnly = v;
+    document.getElementById('chipAll').className = v ? '' : 'on';
+    document.getElementById('chipNet').className = v ? 'on' : '';
+    render();
+  }
+  document.getElementById('chipAll').addEventListener('click', function(){ setNetOnly(false); });
+  document.getElementById('chipNet').addEventListener('click', function(){ setNetOnly(true); });
 
   function changeMonth(dir){
     cm += dir;
@@ -262,10 +358,11 @@
     .then(function(data){
       allEvents = (data.events || []).map(function(e){
         var timeStr = e.timeStart ? (e.timeStart + '〜' + (e.timeEnd || e.timeStart)) : '';
-        return { date: e.date, name: e.loc, location: e.address || '', time: timeStr, note: e.statusMsg || '' };
+        return { date: e.date, name: e.loc, location: e.address || '', time: timeStr, note: e.statusMsg || '', order: e.order || '' };
       });
       loaded = true;
       render();
+      renderSpots();
 
       // 検索エンジン向け：今後の出店予定をイベント構造化データとして埋め込む
       // ※場所が入っている・今日以降の予定だけを対象にする（過去や場所なしはGoogleでエラーになるため）
