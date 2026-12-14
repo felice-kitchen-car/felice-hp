@@ -191,7 +191,7 @@
   <div class="legend">
     <p><span class="ord net">ネット注文OK</span>事前にネットで注文して、待たずに受け取れます</p>
     <p><span class="ord store">店頭販売のみ</span>当日、キッチンカーで直接ご注文ください</p>
-    <p><span class="ord reserve">予約のみ</span>事前のご予約分だけの販売です</p>
+    <p><span class="ord reserve">クリスマス予約</span>ネットで事前予約できます。当日の店頭販売もあります（数に限りあり）</p>
   </div>
   <div class="chips" role="group" aria-label="表示する日">
     <button type="button" id="chipAll" class="on">すべて</button>
@@ -220,7 +220,7 @@
   var ORDER_SITE = 'https://pizza-order-bx2.pages.dev';
   var XMAS_PAGE = ORDER_SITE + '/christmas';
   // ネット注文できるかどうかは、注文サイトの管理画面「出店先とネット注文」の設定で決まる（データの order 欄）
-  //   net=ネット注文OK / reserve=予約のみ / 空=店頭販売のみ
+  //   net=ネット注文OK / reserve=クリスマス予約（店頭販売もあり）/ 空=店頭販売のみ
   var netOnly = false;
   var WD  = ['日','月','火','水','木','金','土'];
   var MON_JA = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
@@ -276,7 +276,7 @@
           badge = '<span class="ord net">ネット注文OK</span>';
           btn = '<a href="' + ORDER_SITE + '" target="_blank" class="btn-preorder">&#128722; 事前注文する</a>';
         } else if (ev.order === 'reserve') {
-          badge = '<span class="ord reserve">予約のみ</span>';
+          badge = '<span class="ord reserve">クリスマス予約</span><span class="ord store" style="margin-left:4px">店頭販売もあり</span>';
           btn = '<a href="' + XMAS_PAGE + '" target="_blank" class="btn-preorder reserve">クリスマス予約はこちら</a>';
         } else {
           badge = '<span class="ord store">店頭販売のみ</span>';
